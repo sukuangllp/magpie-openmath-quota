@@ -1,0 +1,44 @@
+{
+  "name": "magpie-openmath-quota",
+  "version": "0.1.0",
+  "description": "Native Open Math quota cards for magpie, using each user's own Platform API key and team UUID.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "opencode",
+    "openmath",
+    "quota"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sukuangllp/magpie-openmath-quota.git"
+  },
+  "homepage": "https://github.com/sukuangllp/magpie-openmath-quota#readme",
+  "bugs": {
+    "url": "https://github.com/sukuangllp/magpie-openmath-quota/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "magpie": {
+    "name": "Open Math",
+    "maxConcurrency": 2,
+    "summary": {
+      "en": "Unofficial: native Open Math quota cards with your own Platform API key and team UUID.",
+      "zh": "非官方插件：使用你自己的 Platform API 密钥与团队 UUID，显示 Open Math 原生额度卡片。"
+    }
+  }
+}
