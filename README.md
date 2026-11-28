@@ -1,56 +1,48 @@
-# magpie-openmath-quota
+# Open Math for Magpie
 
-Unofficial Magpie plugin for **native Open Math quota cards**. It shows actual weekly limits, spending, remaining-share/used-share switching, history, colors, and reset times—not a balance-card percentage approximation.
+An unofficial Magpie plugin for Open Math model discovery, inference and native weekly quota cards. Use one or more Open Math accounts through the same plugin.
 
-Each user supplies their own Team UUID and `nuc_oc_` Platform API key. This adds no models and changes no model routing.
-
-## Install from GitHub
-
-Install directly from this repository:
+## Install
 
 ```sh
 magpie plugin add github:sukuangllp/magpie-openmath-quota
 magpie plugin login openmath-quota
 ```
 
-Enter the Team UUID and Platform API key when prompted. Then use:
+For each account, enter:
+
+- **Model API key** — for `GET /v1/models` and inference.
+- **Platform API key** — optional; for official weekly usage, separate from the Model API key.
+- **Team UUID** — leave blank to detect a single team from the Platform API key. If the key lists multiple teams, enter the UUID of the team whose quota you want to see.
+- **Account label** — optional, to distinguish accounts.
+
+Sign in again from Magpie to add another account. Each account has its own two keys, model set and quota card.
+
+Choose the discovered `openmath-quota/<model>` models in Magpie. Existing custom `openmath` provider settings are not required. You can then use the models through your usual Magpie-connected agents.
 
 ```sh
+magpie models
 magpie quota refresh openmath-quota
 ```
 
-The GitHub source travels with Magpie's WebDAV sync. It installs on the other computer; sign in there with your own credentials. Sign-ins stay on each computer unless you explicitly enable Magpie's sign-in sync.
+A GitHub plugin can synchronize and install on your other computers. Sign in on each computer, or explicitly enable Magpie's Sign-ins sync if you want it to carry credentials.
 
-### Find your values
+## Behavior and privacy
 
-- In Open Math, create a Platform API key from **Settings → API keys → Platform API**.
-- Get your team UUID with `openmath-platform call account '{}'`, or from an existing team configuration. The UUID often begins with `o-`. It is not your key or a publicly shared default.
+- Uses `https://os.openmathmodel.org/v1/models` with the account's Model API key.
+- Uses Chat Completions through Magpie's `@ai-sdk/openai-compatible` adapter, with the Model API key.
+- Uses `POST https://os.openmathmodel.org/v1/org_model_usage` with the Platform API key and `{ "team": "<your-team-id>" }`.
+- Shows only the official weekly USD quota: used/remaining, native progress colors and reset time at minute precision. The 5-hour window is not shown.
+- Carries model context windows, input modalities, attachments and configurable reasoning efforts returned by Open Math.
+- Stores no key, token, proxy address or team UUID in this public repository. Credentials are supplied by each user and saved by Magpie's sign-in manager.
+- No other Open Math provider is modified during installation.
 
-## Behavior
+## Tests
 
-- Displays the weekly USD quota; the five-hour Platform window is intentionally omitted.
-- Uses Magpie's native used/remaining controls and reset-time display, including minutes.
-- Reads only `POST https://os.openmathmodel.org/v1/org_model_usage` with `{ "team": "<your-team-id>" }`.
-- Separates the quota provider `openmath-quota` from your existing model provider.
-
-## For maintainers
-
-Requires Node.js 22 or later. No dependency installation is needed for tests.
+Node.js 22 or newer is required. No third-party test dependencies are needed:
 
 ```sh
 npm test
 ```
 
-The repository must contain neither keys nor real team UUIDs. Keep private endpoint overrides and local account metadata out of commits.
-
-To include the backend's five-hour window for a private customization, `fromQuota` accepts `{ ignoreFiveHours: false }`; the exported default used by Magpie displays only weekly quota.
-
-## Discovery
-
-The **`magpie-plugin`** topic makes this public repository discoverable in Magpie's unreviewed GitHub plugins list. `package.json` includes `magpie.name`, `magpie.summary.en`, and `magpie.summary.zh`, a version, and an MIT license.
-
-GitHub source releases are enough for Git-backed installation and synchronization. Official community inclusion additionally requires an npm publication and a pull request to `magpie-community/plugins`.
-
-## License
-
-MIT. Unofficial plugin; Open Math is not affiliated with or endorsing this repository.
+Published under the MIT license. For changes to the official plugin catalog, follow Magpie's separate npm/community publication process; this repository's `magpie-plugin` topic makes it discoverable through Magpie's GitHub plugin search.

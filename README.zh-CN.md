@@ -1,36 +1,48 @@
-# Open Math 原生额度卡片（非官方 Magpie 插件）
+# Open Math for Magpie
 
-让 Magpie 显示 Open Math 的原生周额度卡片，包括实际金额、剩余/已用切换、历史图、原生颜色与重置时间（精确到分钟）。
+非官方 Magpie 插件：一个插件提供 Open Math 模型发现、推理和原生周额度卡片，支持多个账号。
 
-每个使用者填写自己的团队 UUID 与 `nuc_oc_` Platform API 密钥。插件不新增模型，不修改任何模型路由。
-
-## 安装
+## 安装与登录
 
 ```sh
 magpie plugin add github:sukuangllp/magpie-openmath-quota
 magpie plugin login openmath-quota
+```
+
+每个账号各自填写：
+
+- **Model API 密钥**：用于模型列表和模型推理。
+- **Platform API 密钥**：可选；查询官方额度，与 Model API 密钥分别填写。
+- **团队 UUID**：Platform API 密钥只关联一个团队时可以留空，由插件自动识别。关联多个团队时，请填写要查看额度的团队 UUID。
+- **账号显示名称**：可选，用于区分多个账号。
+
+需要添加第二个账号时，在 Magpie 中再次登录。每个账号的两把密钥、可用模型和额度卡相互独立。
+
+在 Magpie 的模型列表中选择插件返回的 `openmath-quota/<模型>`。不需要手工创建 `openmath` 供应商，也不需要迁移其他供应商的模型设置。
+
+```sh
+magpie models
 magpie quota refresh openmath-quota
 ```
 
-登录时填写团队 UUID 和 Platform API 密钥。GitHub 插件会随 WebDAV 同步到其他电脑并自动安装；插件登录凭据默认保留在各自电脑上。若希望同步凭据，明确开启 Magpie 的 Sign-ins 同步。
-
-### 获取自己的参数
-
-- 在 Open Math 的 **Settings → API keys → Platform API** 创建密钥。
-- 用 `openmath-platform call account '{}'` 或已有的团队配置取得团队 UUID，常见以 `o-` 开头。团队 UUID 不是密钥，也不是公共默认值。
+GitHub 插件跨电脑同步并安装后，在每台电脑上分别登录；或在 Magpie 中明确开启 Sign-ins 同步。
 
 ## 行为与隐私
 
-- 仅展示周额度（美元），不展示 5 小时窗口。
-- 直连 `POST https://os.openmathmodel.org/v1/org_model_usage`，请求体为 `{ "team": "<你的团队 UUID>" }`。
-- 认证信息通过 Magpie 的登录凭据管理，不在源码里保存密钥。
-- 使用原生剩余/已用切换、额度和颜色及重置时间。
-- 插件供应商为 `openmath-quota`，与已有模型供应商分离。
+- 用各账号的 Model API 密钥读取 `https://os.openmathmodel.org/v1/models`。
+- 通过 Magpie 的 `@ai-sdk/openai-compatible` 适配器，经 Chat Completions 发起推理；使用 Model API 密钥。
+- 用 Platform API 密钥向 `POST https://os.openmathmodel.org/v1/org_model_usage` 提交 `{ "team": "<你的团队 UUID>" }`。
+- 只展示官方周额度的已用/剩余、原生进度颜色及精确到分钟的重置时间，不展示 5 小时窗口。
+- 映射官方模型列表的上下文长度、输入模态、附件和推理档位。
+- 公开仓库没有密钥、令牌、私有代理地址或真实团队 UUID；用户的凭据由 Magpie 登录管理器保存。
+- 安装插件不会自行修改其他 Open Math 供应商。
 
-## 测试与发布
+## 测试
 
-需要 Node.js 22 或更高版本，无测试依赖：`npm test`。
+需要 Node.js 22 或更高版本，无第三方测试依赖：
 
-仓库采用 MIT 许可，并添加 GitHub topic **`magpie-plugin`**；Magpie 会把这样的公开仓库列入其 GitHub 插件搜索。官方社区列表另行需要 npm 发布和向 `magpie-community/plugins` 提交 PR。
+```sh
+npm test
+```
 
-源码与文档中不得写入密钥、真实团队 UUID、电脑名、私有地址或个人端口。私有本地查询服务不必上传。
+MIT 许可。仓库的 `magpie-plugin` topic 用于 Magpie 的 GitHub 插件搜索；官方社区列表需按 Magpie 的 npm/社区发布流程另行提交。
