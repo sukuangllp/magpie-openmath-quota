@@ -1,9 +1,24 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { OpenMathQuotaPlugin, fromQuota, requestUrl, teamId } from '../index.mjs'
+import plugin, { testing } from '../index.mjs'
+
+const { fromQuota, requestUrl, teamId } = testing
 
 const weekly = { window: 'week', spent_usd: 31.234, limit_usd: 500, resets_at: '2026-12-04T07:19:25Z' }
 const hourly = { window: '5h', spent_usd: 3, limit_usd: 500, resets_at: '2026-11-28T18:00:00Z' }
+
+test('only the default export is a plugin entry; helper functions are not executed by Magpie', async () => {
+  const module = await import('../index.mjs')
+  assert.deepEqual(Object.entries(module).filter(([, value]) => typeof value === 'function').map(([name]) => name), ['default'])
+  const hooks = await module.default()
+  const method = hooks.auth.methods[0]
+  assert.equal(method.authorize, undefined)
+  assert.equal(method.keyless, undefined)
+  assert.deepEqual(method.prompts.map((prompt) => prompt.key), ['teamId', 'displayName'])
+  assert.equal(method.prompts[0].validate(undefined), undefined)
+  assert.match(method.prompts[0].validate('bad=team'), /team UUID/)
+  assert.equal(method.prompts[0].validate('valid_team-1'), undefined)
+})
 
 test('only the weekly USD window is exposed by default', () => {
   assert.deepEqual(fromQuota({ windows: [hourly, weekly] }), {
@@ -41,16 +56,16 @@ test('optional endpoint overrides cannot embed credentials or another scheme', (
 })
 
 test('the plugin reconciles the structure without reconfiguring model providers', async () => {
-  const plugin = await OpenMathQuotaPlugin()
+  const hooks = await plugin()
   const cfg = { provider: { keep: { api: 'https://unchanged.example.invalid' } } }
-  await plugin.config(cfg)
-  assert.equal(Object.keys(plugin.auth.config ?? {}).length, 0)
-  assert.deepEqual(cfg.provider[plugin.auth.provider].models, {})
+  await hooks.config(cfg)
+  assert.equal(Object.keys(hooks.auth.config ?? {}).length, 0)
+  assert.deepEqual(cfg.provider[hooks.auth.provider].models, {})
   assert.equal(cfg.provider.keep.api, 'https://unchanged.example.invalid')
 })
 
 test('the API request uses the stored account credentials and validates the team before fetching', async () => {
-  const plugin = await OpenMathQuotaPlugin()
+  const hooks = await plugin()
   let call
   const ctx = {
     fetch: async (...args) => {
@@ -58,8 +73,8 @@ test('the API request uses the stored account credentials and validates the team
       return { ok: true, json: async () => { throw new Error('stop after request capture') } }
     },
   }
-  const auth = { key: 'replaced-in-test', metadata: { accountId: 'valid_team-1' } }
-  const captured = await plugin.auth.usage(async () => auth, null, ctx)
+  const auth = { key: 'replaced-in-test', metadata: { teamId: 'valid_team-1' } }
+  const captured = await hooks.auth.usage(async () => auth, null, ctx)
   assert.match(captured.error, /stop after request capture/)
   assert.equal(call[0], 'https://os.openmathmodel.org/v1/org_model_usage')
   assert.equal(call[1].method, 'POST')
@@ -67,18 +82,18 @@ test('the API request uses the stored account credentials and validates the team
   assert.deepEqual(JSON.parse(call[1].body), { team: 'valid_team-1' })
 
   let called = false
-  const result = await plugin.auth.usage(async () => ({ key: 'unused', metadata: { accountId: 'invalid=team' } }), null, { fetch: async () => { called = true } })
+  const result = await hooks.auth.usage(async () => ({ key: 'unused', metadata: { accountId: 'invalid=team' } }), null, { fetch: async () => { called = true } })
   assert.equal(called, false)
   assert.match(result.error, /team UUID/)
 })
 
 test('a successful reply or auth failure becomes a quota card or an error, without leaking the key', async () => {
-  const plugin = await OpenMathQuotaPlugin()
+  const hooks = await plugin()
   const auth = { key: 'DO-NOT-RETURN', metadata: { accountId: 'valid_team-1' } }
-  const success = await plugin.auth.usage(async () => auth, null, { fetch: async () => ({ ok: true, json: async () => ({ windows: [hourly, weekly] }) }) })
+  const success = await hooks.auth.usage(async () => auth, null, { fetch: async () => ({ ok: true, json: async () => ({ windows: [hourly, weekly] }) }) })
   assert.equal(success.signIn, 'kept')
   assert.equal(success.windows.length, 1)
-  const failure = await plugin.auth.usage(async () => auth, null, { fetch: async () => ({ ok: false, status: 401 }) })
+  const failure = await hooks.auth.usage(async () => auth, null, { fetch: async () => ({ ok: false, status: 401 }) })
   assert.match(failure.error, /401/)
   assert.doesNotMatch(failure.error, /DO-NOT-RETURN/)
 })
