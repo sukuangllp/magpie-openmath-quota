@@ -1,15 +1,9 @@
+import manifest from './package.json' with { type: 'json' }
+
 const PROVIDER = 'openmath-quota'
 const API_BASE = 'https://os.openmathmodel.org/v1'
 const TEAM_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,254}$/
 const REASONING_EFFORTS = new Set(['on', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
-
-const ICON = 'data:image/svg+xml;base64,' + Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs><linearGradient id="g" x1="8" y1="6" x2="59" y2="59" gradientUnits="userSpaceOnUse"><stop stop-color="#38bdf8"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs>
-  <rect x="2" y="2" width="60" height="60" rx="17" fill="#111827"/>
-  <rect x="2.6" y="2.6" width="58.8" height="58.8" rx="16.4" fill="none" stroke="url(#g)" stroke-opacity=".5"/>
-  <path d="M15 13h25c7 0 12 5 12 11s-5 11-12 11H31l15 16H35L20 35v16h-8V13zm8 7v9h16a4.5 4.5 0 1 0 0-9H23z" fill="url(#g)"/>
-  <path d="M49 39v5h5v6h-5v5h-6v-5h-5v-6h5v-5z" fill="#e0e7ff"/>
-</svg>`).toString('base64')
 
 function teamId(value) {
   const id = String(value ?? '').trim()
@@ -160,7 +154,7 @@ async function OpenMathPlugin() {
     },
     auth: {
       provider: PROVIDER,
-      icon: ICON,
+      icon: manifest.magpie.icon,
       maxConcurrency: 2,
       methods: [{
         type: 'api',
