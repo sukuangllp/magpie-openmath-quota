@@ -2,13 +2,13 @@ const PROVIDER = 'openmath-quota'
 const DEFAULT_API_URL = 'https://os.openmathmodel.org/v1/org_model_usage'
 const TEAM_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,254}$/
 
-export function teamId(value) {
+function teamId(value) {
   const id = String(value ?? '').trim()
   if (!TEAM_ID_PATTERN.test(id)) throw new Error('Enter your team UUID (run `openmath-platform call account \'{}\'` if needed)')
   return id
 }
 
-export function fromQuota(payload, { ignoreFiveHours = true } = {}) {
+function fromQuota(payload, { ignoreFiveHours = true } = {}) {
   if (!Array.isArray(payload?.windows)) return { error: 'Open Math returned an unexpected quota response.' }
   const windows = []
   for (const window of payload.windows) {
@@ -34,7 +34,7 @@ export function fromQuota(payload, { ignoreFiveHours = true } = {}) {
   return { user: 'Open Math', signIn: 'kept', windows }
 }
 
-export function requestUrl(auth) {
+function requestUrl(auth) {
   const override = String(auth?.metadata?.apiUrl ?? '').trim()
   if (!override) return DEFAULT_API_URL
   const url = new URL(override)
@@ -44,7 +44,7 @@ export function requestUrl(auth) {
   return url.href
 }
 
-export async function OpenMathQuotaPlugin() {
+async function OpenMathQuotaPlugin() {
   return {
     config: async (cfg) => {
       cfg.provider ??= {}
@@ -65,7 +65,15 @@ export async function OpenMathQuotaPlugin() {
           message: 'Team UUID',
           type: 'text',
           placeholder: 'team-uuid',
-          validate: (value) => String(value ?? '').trim() ? undefined : 'Enter your team UUID',
+          validate: (value) => {
+            try {
+              if (!String(value ?? '').trim()) return undefined
+              teamId(value)
+              return undefined
+            } catch (error) {
+              return error.message
+            }
+          },
         }, {
           key: 'displayName',
           message: 'Account label (optional)',
@@ -73,14 +81,6 @@ export async function OpenMathQuotaPlugin() {
           type: 'text',
           placeholder: 'Open Math',
         }],
-        authorize: async (inputs) => ({
-          type: 'success',
-          key: inputs.apiKey ?? inputs.token,
-          metadata: {
-            accountId: teamId(inputs.teamId),
-            displayName: String(inputs.displayName ?? '').trim() || 'Open Math',
-          },
-        }),
       }],
       usage: async (getAuth, provider, ctx) => {
         try {
@@ -102,7 +102,7 @@ async function requestQuota(auth, signal, ctx) {
       'Content-Type': 'application/json',
       Accept: 'application/json',
     },
-    body: JSON.stringify({ team: teamId(auth?.metadata?.accountId ?? auth?.accountId) }),
+    body: JSON.stringify({ team: teamId(auth?.metadata?.teamId ?? auth?.metadata?.accountId ?? auth?.accountId) }),
     signal,
   })
   if (!response.ok) {
@@ -113,5 +113,5 @@ async function requestQuota(auth, signal, ctx) {
   return await response.json()
 }
 
-export const OpenMathQuota = OpenMathQuotaPlugin
 export default OpenMathQuotaPlugin
+export const testing = { fromQuota, requestUrl, teamId }
