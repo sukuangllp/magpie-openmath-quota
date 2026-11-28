@@ -139,10 +139,6 @@ function fromModelList(payload) {
   return Object.fromEntries(payload.data.filter((model) => typeof model?.id === 'string' && model.id.trim()).map((model) => [model.id, fromModel(model)]))
 }
 
-function accountLabel(inputs) {
-  return String(inputs.displayName ?? '').trim().slice(0, 80) || 'Open Math'
-}
-
 async function OpenMathPlugin() {
   return {
     config: async (cfg) => {
@@ -186,16 +182,13 @@ async function OpenMathPlugin() {
           messages: { zh: '团队 UUID（仅一个团队时可留空）' }, type: 'text', placeholder: '{{SECRET_9ab47527}}',
           condition: (inputs) => Boolean(inputs.platformApiKey?.trim()),
           validate: (value) => { if (value) { try { teamId(value); return undefined } catch (error) { return error.message } } },
-        }, {
-          key: 'displayName', message: 'Account label (optional)', messages: { zh: '账号显示名称（可选）' }, type: 'text', placeholder: 'Open Math',
         }],
         authorize: async (inputs = {}, options = {}) => {
           try {
             const modelKey = credential(inputs.modelApiKey, 'Model API key')
-            const displayName = accountLabel(inputs)
             const models = await signInRequest('models', modelKey, { signal: options.signal }, 'Check your Model API key')
             if (Object.keys(fromModelList(models)).length === 0) throw new Error('This Model API key has no available Open Math models.')
-            const metadata = { displayName }
+            const metadata = {}
             if (inputs.platformApiKey?.trim() || inputs.teamId?.trim()) {
               const platformKey = credential(inputs.platformApiKey, 'Platform API key')
               const team = await resolveTeam(platformKey, inputs.teamId, options.signal)
@@ -208,7 +201,6 @@ async function OpenMathPlugin() {
             return {
               type: 'success',
               key: modelKey,
-              accountId: displayName,
               metadata,
             }
           } catch (error) {
@@ -238,4 +230,4 @@ async function requestQuota(auth, signal, ctx) {
 }
 
 export default OpenMathPlugin
-export const testing = { accountLabel, authCredentials, credential, fromModel, fromModelList, fromQuota, reasoningVariants, safeUrl, teamId, validBase }
+export const testing = { authCredentials, credential, fromModel, fromModelList, fromQuota, reasoningVariants, safeUrl, teamId, validBase }

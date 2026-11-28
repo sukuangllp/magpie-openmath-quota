@@ -1,6 +1,6 @@
 {
   "name": "magpie-openmath-quota",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Open Math model discovery, inference and native weekly quota cards for Magpie, with multiple accounts.",
   "type": "module",
   "main": "./index.mjs",

@@ -14,9 +14,9 @@ magpie plugin login openmath-quota
 - **Model API 密钥**：用于模型列表和模型推理。
 - **Platform API 密钥**：可选；查询官方额度，与 Model API 密钥分别填写。
 - **团队 UUID**：Platform API 密钥只关联一个团队时可以留空，由插件自动识别。关联多个团队时，请填写要查看额度的团队 UUID。
-- **账号显示名称**：可选，用于区分多个账号。
 
 需要添加第二个账号时，在 Magpie 中再次登录。每个账号的两把密钥、可用模型和额度卡相互独立。
+如需修改显示名称，打开 **供应商 → Open Math**，点击 **账号** 列表中的名称。
 
 在 Magpie 的模型列表中选择插件返回的 `openmath-quota/<模型>`。不需要手工创建 `openmath` 供应商，也不需要迁移其他供应商的模型设置。
 

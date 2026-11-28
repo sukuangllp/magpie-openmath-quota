@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import plugin, { testing } from '../index.mjs'
 
-const { accountLabel, authCredentials, credential, fromModelList, fromQuota, safeUrl, teamId } = testing
+const { authCredentials, credential, fromModelList, fromQuota, safeUrl, teamId } = testing
 const weekly = { window: 'week', spent_usd: 31.234, limit_usd: 500, resets_at: '2026-12-04T07:19:25Z' }
 const hourly = { window: '5h', spent_usd: 3, limit_usd: 500, resets_at: '2026-11-28T18:00:00Z' }
 const model = { id: 'provider/model', display_name: 'Model One', context_window: 200000, input_modalities: ['text', 'image'], capabilities: { attachment: true, reasoning: true }, supported_reasoning_efforts: ['low', 'medium', 'high'] }
@@ -16,7 +16,7 @@ test('only the default export is a plugin entry', async () => {
   assert.equal(hooks.auth.provider, 'openmath-quota')
   assert.match(hooks.auth.icon, /^data:image\/svg\+xml;base64,/)
   assert.equal(hooks.auth.methods[0].keyless, true)
-  assert.deepEqual(hooks.auth.methods[0].prompts.map(({ key }) => key), ['modelApiKey', 'platformApiKey', 'teamId', 'displayName'])
+  assert.deepEqual(hooks.auth.methods[0].prompts.map(({ key }) => key), ['modelApiKey', 'platformApiKey', 'teamId'])
   assert.match(hooks.auth.methods[0].prompts[0].validate(''), /Model API key/)
   assert.equal(hooks.auth.methods[0].prompts[2].condition({ platformApiKey: '' }), false)
 })
@@ -59,8 +59,8 @@ test('one login validates both services and returns separate credentials', async
     return { ok: true, json: async () => url.endsWith('/models') ? { data: [model] } : { windows: [hourly, weekly] } }
   }
   try {
-    const result = await hooks.auth.methods[0].authorize({ modelApiKey: 'model-secret', platformApiKey: 'platform-secret', teamId: 'team-secret', displayName: '  Main  ' })
-    assert.deepEqual(result, { type: 'success', key: 'model-secret', accountId: 'Main', metadata: { teamId: 'team-secret', platformApiKey: 'platform-secret', displayName: 'Main' } })
+    const result = await hooks.auth.methods[0].authorize({ modelApiKey: 'model-secret', platformApiKey: 'platform-secret', teamId: 'team-secret' })
+    assert.deepEqual(result, { type: 'success', key: 'model-secret', metadata: { teamId: 'team-secret', platformApiKey: 'platform-secret' } })
     assert.deepEqual(calls.map((call) => call.key), ['Bearer model-secret', 'Bearer platform-secret'])
   } finally { globalThis.fetch = originalFetch }
 })
@@ -87,8 +87,8 @@ test('inference-only login keeps quota credentials optional', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ data: [model] }) })
   try {
-    const result = await hooks.auth.methods[0].authorize({ modelApiKey: 'model-secret', displayName: 'Models' })
-    assert.deepEqual(result, { type: 'success', key: 'model-secret', accountId: 'Models', metadata: { displayName: 'Models' } })
+    const result = await hooks.auth.methods[0].authorize({ modelApiKey: 'model-secret' })
+    assert.deepEqual(result, { type: 'success', key: 'model-secret', metadata: {} })
     assert.deepEqual(await hooks.auth.usage(async () => ({ key: result.key, metadata: result.metadata })), { windows: [] })
   } finally { globalThis.fetch = originalFetch }
 })
@@ -148,7 +148,6 @@ test('inference and quota failures contain no credentials', async () => {
   assert.equal(failure.signIn, undefined)
   assert.match(failure.error, /Platform API key and team UUID/)
   for (const secret of Object.values(authCredentials(account))) assert.doesNotMatch(failure.error, new RegExp(secret))
-  assert.equal(accountLabel({}), 'Open Math')
 })
 
 test('user input and request destinations are validated', () => {

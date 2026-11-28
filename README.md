@@ -14,9 +14,9 @@ For each account, enter:
 - **Model API key** — for `GET /v1/models` and inference.
 - **Platform API key** — optional; for official weekly usage, separate from the Model API key.
 - **Team UUID** — leave blank to detect a single team from the Platform API key. If the key lists multiple teams, enter the UUID of the team whose quota you want to see.
-- **Account label** — optional, to distinguish accounts.
 
 Sign in again from Magpie to add another account. Each account has its own two keys, model set and quota card.
+To rename an account, open **Providers → Open Math** and click its name in the **Accounts** list.
 
 Choose the discovered `openmath-quota/<model>` models in Magpie. Existing custom `openmath` provider settings are not required. You can then use the models through your usual Magpie-connected agents.
 
