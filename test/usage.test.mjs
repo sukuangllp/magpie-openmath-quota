@@ -43,6 +43,39 @@ test('model discovery maps capabilities and reasoning levels', () => {
   assert.equal(models.plain.reasoning, false)
 })
 
+test('an empty official weekly window has quota even without a reset time', () => {
+  for (const resets_at of [null, undefined]) {
+    const card = fromQuota({ windows: [hourly, { ...weekly, spent_usd: 0, resets_at }] })
+    assert.equal(card.error, undefined)
+    assert.equal(card.windows[0].used, 0)
+    assert.equal(card.windows[0].amount, 0)
+    assert.equal(card.windows[0].limit, 500)
+    assert.equal(Object.hasOwn(card.windows[0], 'resetsAt'), false)
+  }
+})
+
+test('nullable limits show spending without inventing a percentage or reset', () => {
+  for (const limit_usd of [null, undefined]) {
+    const window = fromQuota({ windows: [{ ...weekly, limit_usd, resets_at: null }] }).windows[0]
+    assert.equal(window.amount, 31.23)
+    assert.equal(window.display, '已用 31.23 USD（无上限）')
+    assert.equal(Object.hasOwn(window, 'used'), false)
+    assert.equal(Object.hasOwn(window, 'limit'), false)
+  }
+  const zero = fromQuota({ windows: [{ ...weekly, limit_usd: 0, spent_usd: 0 }] }).windows[0]
+  assert.equal(zero.used, 100)
+  assert.equal(zero.limit, 0)
+})
+
+test('malformed amounts and non-null reset times still fail without fabricating quota', () => {
+  for (const invalid of [
+    { spent_usd: null }, { spent_usd: undefined }, { spent_usd: -1 },
+    { spent_usd: NaN }, { spent_usd: Infinity }, { limit_usd: Infinity },
+    { limit_usd: -1 }, { limit_usd: 'bad' }, { resets_at: '' },
+    { resets_at: 'bad' }, { resets_at: 0 },
+  ]) assert.ok(fromQuota({ windows: [{ ...weekly, ...invalid }] }).error)
+})
+
 test('login initialization fails without a saved account instead of throwing', async () => {
   const hooks = await plugin()
   const result = await hooks.auth.methods[0].authorize({})
@@ -124,6 +157,40 @@ test('model and quota sign-in errors identify the rejected inputs', async (conte
   const failed = await hooks.auth.methods[0].authorize(inputs)
   assert.match(failed.error, /Platform API key and team UUID.*401/)
   assert.doesNotMatch(failed.error, /model-one|platform-one|team-one/)
+})
+
+test('manual and automatic UUID login use the same canonical team and accept null resets', async (context) => {
+  const hooks = await plugin()
+  const uuid = 'abcdef01-2345-4678-9abc-def012345678'
+  const team = `o-${uuid}`
+  const requests = []
+  context.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.endsWith('/models')) return { ok: true, json: async () => ({ data: [model] }) }
+    if (url.endsWith('/orgs')) return { ok: true, json: async () => ({ orgs: [{ id: team }], next: null }) }
+    const body = JSON.parse(init.body)
+    requests.push(body)
+    // The service rejects the unprefixed UUID, as the live endpoint does.
+    if (body.team !== team) return { ok: false, status: 404 }
+    return { ok: true, json: async () => ({ windows: [{ ...weekly, spent_usd: 0, resets_at: null }] }) }
+  })
+  for (const value of ['', team, uuid, `  ${uuid.toUpperCase()}  `, team.toUpperCase()]) {
+    assert.equal(hooks.auth.methods[0].prompts[2].validate(value), undefined)
+    const result = await hooks.auth.methods[0].authorize({ modelApiKey: 'model-one', platformApiKey: 'platform-one', teamId: value })
+    assert.equal(result.type, 'success')
+    assert.equal(result.metadata.teamId, team)
+  }
+  assert.deepEqual(requests, Array.from({ length: 5 }, () => ({ team })))
+})
+
+test('a saved bare UUID is normalized on refresh without signing in again', async () => {
+  const hooks = await plugin()
+  const uuid = 'abcdef01-2345-4678-9abc-def012345678'
+  const auth = { ...account, metadata: { ...account.metadata, teamId: uuid } }
+  const card = await hooks.auth.usage(async () => auth, null, { fetch: async (_url, init) => {
+    assert.deepEqual(JSON.parse(init.body), { team: `o-${uuid}` })
+    return { ok: true, json: async () => ({ windows: [{ ...weekly, spent_usd: 0, resets_at: null }] }) }
+  } })
+  assert.equal(card.windows[0].used, 0)
 })
 
 test('quota requests use Platform keys, not the inference or display-name fields', async () => {

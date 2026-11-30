@@ -3,11 +3,14 @@ import manifest from './package.json' with { type: 'json' }
 const PROVIDER = 'openmath-quota'
 const API_BASE = 'https://os.openmathmodel.org/v1'
 const TEAM_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,254}$/
+const TEAM_UUID_PATTERN = /^(?:o-)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
 const REASONING_EFFORTS = new Set(['on', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
 function teamId(value) {
   const id = String(value ?? '').trim()
-  if (!TEAM_ID_PATTERN.test(id)) throw new Error('Enter your team UUID (run `openmath-platform call account \'{}\'` if needed)')
+  const uuid = TEAM_UUID_PATTERN.exec(id)
+  if (uuid) return `o-${uuid[1].toLowerCase()}`
+  if (!TEAM_ID_PATTERN.test(id)) throw new Error('Enter your team UUID from the Platform API orgs response (with or without the o- prefix).')
   return id
 }
 
@@ -78,20 +81,27 @@ function fromQuota(payload) {
   if (!Array.isArray(payload?.windows)) return { error: 'Open Math returned an unexpected quota response.' }
   const weekly = payload.windows.find((window) => window?.window === 'week')
   if (!weekly) return { error: 'Open Math returned no weekly quota window.' }
-  const limit = Number(weekly.limit_usd)
-  const spent = Number(weekly.spent_usd)
-  const reset = Date.parse(weekly.resets_at)
-  if (!(limit > 0) || !Number.isFinite(spent) || !Number.isFinite(reset)) return { error: 'Open Math returned an invalid weekly quota window.' }
+  const limit = weekly.limit_usd
+  const spent = weekly.spent_usd
+  const reset = weekly.resets_at == null ? undefined : Date.parse(weekly.resets_at)
+  if (!Number.isFinite(spent) || spent < 0 ||
+      (limit != null && (!Number.isFinite(limit) || limit < 0)) ||
+      (weekly.resets_at != null && (typeof weekly.resets_at !== 'string' || !Number.isFinite(reset)))) {
+    return { error: 'Open Math returned an invalid weekly quota window.' }
+  }
+  const amount = Math.round(spent * 100) / 100
   return {
     user: 'Open Math',
     signIn: 'kept',
     windows: [{
       name: '周额度',
-      used: Math.min(100, Math.max(0, spent / limit * 100)),
-      amount: Math.round(spent * 100) / 100,
-      limit,
+      ...(limit == null
+        ? { display: `已用 ${amount} USD（无上限）` }
+        : { used: limit === 0 ? 100 : Math.min(100, spent / limit * 100), limit }),
+      amount,
       unit: 'USD',
-      resetsAt: new Date(reset).toISOString(),
+      // The official API leaves this null while the window holds no usage.
+      ...(reset === undefined ? {} : { resetsAt: new Date(reset).toISOString() }),
       span: 604800,
     }],
   }
@@ -172,8 +182,8 @@ async function OpenMathPlugin() {
           placeholder: 'nuc_oc_...',
           validate: (value) => { if (value) { try { credential(value, 'Platform API key'); return undefined } catch (error) { return error.message } } },
         }, {
-          key: 'teamId', message: 'Team UUID (leave blank to detect one team)',
-          messages: { zh: '团队 UUID（仅一个团队时可留空）' }, type: 'text', placeholder: '{{SECRET_9ab47527}}',
+          key: 'teamId', message: 'Team UUID (o- prefix optional; blank detects one team)',
+          messages: { zh: '团队 UUID（可带或不带 o-；仅一个团队时可留空）' }, type: 'text', placeholder: '{{SECRET_9ab47527}}',
           condition: (inputs) => Boolean(inputs.platformApiKey?.trim()),
           validate: (value) => { if (value) { try { teamId(value); return undefined } catch (error) { return error.message } } },
         }],
